@@ -1,0 +1,107 @@
+openapi: 3.0.3
+info:
+  title: Practice system
+  version: "1"
+  description: A small back office that is part of this application. Its orders, clients and stock are invented.
+servers:
+  - url: /practice/v1
+components:
+  securitySchemes:
+    key: {type: http, scheme: bearer}
+  parameters:
+    Key: {name: Idempotency-Key, in: header, description: Names one sending. The same key is never carried out twice., schema: {type: string}}
+  schemas:
+    Order:
+      type: object
+      required: [client, item, quantity]
+      properties:
+        client: {type: string, description: Who orders}
+        item: {type: string, description: What they order}
+        quantity: {type: integer, minimum: 1, maximum: 500}
+        note: {type: string, maxLength: 200, description: For the packing table}
+    Invoice:
+      type: object
+      required: [client, amount]
+      properties:
+        client: {type: string, description: Who pays}
+        amount: {type: number, minimum: 0.01, maximum: 100000, description: In euro}
+        due: {type: string, format: date, description: "A date, or +14d"}
+        order: {type: string, description: "The order it belongs to"}
+        memo: {type: string, maxLength: 200}
+    Refund:
+      type: object
+      required: [invoice, amount, reason]
+      properties:
+        invoice: {type: string}
+        amount: {type: number, minimum: 0.01}
+        reason: {type: string, enum: [damaged, late, wrong item, goodwill]}
+paths:
+  /clients:
+    get: {operationId: clients, summary: Clients, tags: [Clients], description: Everybody who buys from us.}
+  /clients/{client}:
+    get:
+      operationId: client
+      summary: One client
+      tags: [Clients]
+      parameters: [{name: client, in: path, required: true, schema: {type: string}}]
+  /stock:
+    get:
+      operationId: stock
+      summary: Stock
+      tags: [Stock]
+      description: What is on the shelves.
+      parameters: [{name: below, in: query, description: Only items with fewer pieces than this, schema: {type: integer, minimum: 0}}]
+  /stock/{item}:
+    patch:
+      operationId: countStock
+      summary: Correct a stock count
+      tags: [Stock]
+      parameters: [{name: item, in: path, required: true, schema: {type: string}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [count], properties: {count: {type: integer, minimum: 0, maximum: 10000, description: Pieces on the shelf}}}}}
+  /orders:
+    get:
+      operationId: orders
+      summary: Orders
+      tags: [Orders]
+      parameters:
+        - {name: client, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {type: string, enum: [open, packed, cancelled]}}
+    post:
+      operationId: order
+      summary: Place an order
+      tags: [Orders]
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Order'}}}}
+  /orders/{order}/cancel:
+    post:
+      operationId: cancelOrder
+      summary: Cancel an order
+      tags: [Orders]
+      parameters: [{name: order, in: path, required: true, schema: {type: string}}]
+  /invoices:
+    get:
+      operationId: invoices
+      summary: Invoices
+      tags: [Invoices]
+      parameters: [{name: status, in: query, schema: {type: string, enum: [open, void, refunded]}}]
+    post:
+      operationId: invoice
+      summary: Write an invoice
+      tags: [Invoices]
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Invoice'}}}}
+  /invoices/{invoice}/void:
+    post:
+      operationId: voidInvoice
+      summary: Void an invoice
+      tags: [Invoices]
+      parameters: [{name: invoice, in: path, required: true, schema: {type: string}}]
+  /refunds:
+    post:
+      operationId: refund
+      summary: Pay money back
+      tags: [Invoices]
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Refund'}}}}

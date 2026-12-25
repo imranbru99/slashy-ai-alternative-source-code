@@ -1,0 +1,20 @@
+{{define "stage"}}{{if eq . "waiting"}}<span class="tag t-waiting">Waits for a yes</span>{{else if eq . "second"}}<span class="tag t-waiting">Needs a second yes</span>{{else if eq . "sending"}}<span class="tag t-queued">On its way</span>{{else if eq . "done"}}<span class="tag t-done">Done</span>{{else if eq . "failed"}}<span class="tag t-failed">Not done</span>{{else if eq . "unknown"}}<span class="tag t-unknown">Unknown, please check</span>{{else if eq . "void"}}<span class="tag">Invalid</span>{{else if eq . "dry"}}<span class="tag">Dry run</span>{{else if eq . "running"}}<span class="tag t-queued">Running</span>{{else if eq . "stopped"}}<span class="tag t-failed">Stopped</span>{{else}}<span class="tag">{{title .}}</span>{{end}}{{end}}
+{{define "sliprow"}}<a class="srow" href="/app/slips/{{.id}}"><span class="no">{{.id}}</span><span class="nm"><b>{{.title}}</b><code>{{trunc 110 (.S "line")}}</code></span><span class="st">{{template "stage" (.S "status")}}<small>{{ago .created_at}}{{with .user_name}} by {{.}}{{end}}</small></span></a>{{end}}
+{{define "kindtag"}}{{if .B "chain"}}<span class="mk chain">chain</span>{{else if .B "risky"}}<span class="mk risky">two people</span>{{else if .B "change"}}<span class="mk change">changes</span>{{else}}<span class="mk read">reads</span>{{end}}{{end}}
+{{define "grid"}}{{if .Card}}<dl class="cardlist">{{$r := index .Rows 0}}{{range $i, $c := .Columns}}<dt>{{$c.Label}}</dt><dd>{{index $r $i}}</dd>{{end}}</dl>{{else}}<div class="scroll"><table><tr>{{range .Columns}}<th>{{.Label}}</th>{{end}}</tr>{{range .Rows}}<tr>{{range .}}<td>{{.}}</td>{{end}}</tr>{{else}}<tr><td class="empty" colspan="12">Nothing fits.</td></tr>{{end}}</table></div>{{if gt .Total (len .Rows)}}<p class="note">The first {{len .Rows}} of {{.Total}}.</p>{{end}}{{end}}{{end}}
+{{define "extradocs"}}<h2>Start commands from scripts</h2><p>A command that only reads answers at once. A command that changes something is written down and waits for the yes of a person, unless a standing approval covers it. No key can give a yes.</p><pre>curl {{.Base}}/api/v1/commands \
+  -H "Authorization: Bearer $API_KEY"</pre><pre>curl -X POST {{.Base}}/api/v1/commands/stock \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"fields": {"below": 20}}'</pre><pre>curl -X POST {{.Base}}/api/v1/commands/invoice \
+  -H "Authorization: Bearer $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"fields": {"client": "Osei Interiors", "amount": "120"}}'</pre><p>The last one answers with status <code>202</code> and the address of the slip. Add <code>"dry": true</code> next to <code>fields</code> to see the request without writing down anything that can be sent. Follow a slip with:</p><pre>curl {{.Base}}/api/v1/slips?status=waiting \
+  -H "Authorization: Bearer $API_KEY"</pre><p><code>GET /api/v1/slips/{id}</code> returns one slip with its request and its answer. A key sees the slips of the person who made it.</p><h2>Send events</h2><p>An address under <b>Incoming events</b> takes a JSON body with a signature. The event becomes a slip and waits like any other.</p><pre>BODY='{"order":{"client":"C-101","total":"296.00"}}'
+AT=$(date +%s)
+SIGN=$(printf '%s.%s' "$AT" "$BODY" | openssl dgst -sha256 -hmac "$SECRET" -hex | sed 's/^.* //')
+curl -X POST "$ADDRESS" \
+  -H "Content-Type: application/json" \
+  -H "X-Countersign-Delivery: order-$AT" \
+  -H "X-Countersign-Signature: t=$AT,v1=$SIGN" \
+  -d "$BODY"</pre><p>A signature is good for five minutes. An event with a delivery name that was used before is not carried out again.</p>{{end}}
