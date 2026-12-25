@@ -143,8 +143,11 @@ func TestPrivateMail(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("nothing arrived")
 	}
+	for i := 0; i < 500 && d.Int("SELECT COUNT(*) FROM emails WHERE status='sending'") > 0; i++ { // the log is written after the mail
+		time.Sleep(10 * time.Millisecond)
+	}
 	r, err := d.One("SELECT * FROM emails")
-	if err != nil || r.S("recipient") != "ana@example.com" || strings.Contains(r.S("subject")+r.S("body"), "Dentist") || strings.Contains(r.S("body"), "letter") {
+	if err != nil || r.S("status") != "sent" || r.S("recipient") != "ana@example.com" || strings.Contains(r.S("subject")+r.S("body"), "Dentist") || strings.Contains(r.S("body"), "letter") {
 		t.Errorf("the log keeps %v %v", r, err)
 	}
 }
