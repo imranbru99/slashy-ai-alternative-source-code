@@ -26,7 +26,7 @@ func pretty(s string) string {
 }
 
 func csvSafe(s string) string {
-	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+	if formulaStart(s) {
 		return "'" + s
 	}
 	return s
@@ -236,4 +236,10 @@ func (s *service) undo(p person, id int64) (int64, error) {
 		return 0, fail("This cannot be taken back: %s", w)
 	}
 	return out, err
+}
+
+// formulaStart tells whether a spreadsheet could run the text as a formula, also after blanks or with full-width signs.
+func formulaStart(s string) bool {
+	t := strings.TrimLeft(s, " \t\r\n\u00a0\ufeff\u3000")
+	return t != "" && strings.ContainsRune("=+-@＝＋－＠", []rune(t)[0]) || s != "" && strings.ContainsRune("\t\r", rune(s[0]))
 }
